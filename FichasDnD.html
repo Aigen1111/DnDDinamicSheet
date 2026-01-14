@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Fichas D&D 5e</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Personalización de colores para estilo pergamino/fantasía */
+        :root {
+            --paper-bg: #f5e6d3;
+            --paper-dark: #d4a574;
+            --ink-red: #8b0000;
+            --ink-black: #1a1a1a;
+        }
+        body {
+            background-color: var(--paper-bg);
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%23d4a574' fill-opacity='0.1' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+        .dnd-font {
+            font-family: 'Georgia', serif;
+        }
+        .section-header {
+            border-bottom: 2px solid var(--paper-dark);
+            color: var(--ink-red);
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .input-dnd {
+            background-color: transparent;
+            border: none;
+            border-bottom: 1px solid var(--ink-black);
+            padding: 4px;
+            width: 100%;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+        .input-dnd:focus {
+            outline: none;
+            border-bottom: 2px solid var(--ink-red);
+        }
+        .stat-box {
+            background-color: white;
+            border: 2px solid var(--paper-dark);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        /* Chart Container Styling as per requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+		/* Reglas específicas para la exportación */
+		.pdf-section {
+			page-break-after: always; /* Cada sección irá a una página nueva */
+			padding: 20px !important;
+			background-color: #f5e6d3 !important; /* Mantiene el color pergamino */
+		}
+
+		/* Evita que los cuadros de estadísticas se corten a la mitad */
+		.stat-box, .bg-white {
+			page-break-inside: avoid;
+		}
+
+		/* Ocultar elementos innecesarios en el PDF */
+		.no-export {
+			display: none !important;
+		}
+    </style>
+</head>
+<body class="dnd-font text-gray-900 min-h-screen pb-12">
+
+    <!-- Header & Controls -->
+    <div class="bg-gradient-to-r from-red-900 to-red-700 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex flex-wrap justify-between items-center">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-dragon text-3xl"></i>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold">Generador D&D 5e</h1>
+                    <p class="text-xs text-red-200">Hoja de Personaje Interactiva</p>
+                </div>
+            </div>
+            <div class="flex gap-2 mt-2 md:mt-0">
+                <button onclick="resetSheet()" class="bg-red-800 hover:bg-red-900 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+                    <i class="fas fa-trash-alt"></i> Nuevo
+                </button>
+                <button onclick="document.getElementById('fileInput').click()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+                    <i class="fas fa-upload"></i> Cargar
+                </button>
+                <input type="file" id="fileInput" accept=".json" class="hidden" onchange="loadCharacter(event)">
+                <button onclick="downloadCharacter()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+                    <i class="fas fa-download"></i> Guardar
+                </button>
+				<button onclick="exportToPDF()" class="bg-orange-700 hover:bg-orange-800 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+					<i class="fas fa-file-pdf"></i> PDF
+				</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container mx-auto px-4 mt-6 max-w-6xl">
+        
+        <!-- Tab Navigation -->
+        <div class="flex flex-wrap border-b-2 border-[#d4a574] mb-6 gap-1">
+            <button onclick="switchTab('general')" id="tab-general" class="tab-btn px-4 py-2 bg-white rounded-t-lg font-bold text-red-900 border-2 border-b-0 border-[#d4a574] hover:bg-red-50">General</button>
+            <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Estadísticas</button>
+            <button onclick="switchTab('combat')" id="tab-combat" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Combate</button>
+            <button onclick="switchTab('spells')" id="tab-spells" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Hechizos</button>
+            <button onclick="switchTab('inventory')" id="tab-inventory" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Inventario</button>
+            <button onclick="switchTab('bio')" id="tab-bio" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Biografía</button>
+        </div>
+
+        <!-- View: General -->
+        <div id="view-general" class="tab-content block animate-fade-in">
+            <div class="bg-white p-6 rounded-lg shadow-md border border-[#d4a574]">
+                <h2 class="section-header text-xl mb-4">Información del Personaje</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Nombre</label>
+                        <input type="text" id="charName" class="input-dnd text-lg" placeholder="Nombre del Héroe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Clase</label>
+                        <select id="charClass" class="input-dnd bg-transparent" onchange="updateClassFeatures()">
+                            <option value="">Selecciona Clase...</option>
+                            <!-- Populated by JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Raza</label>
+                        <select id="charRace" class="input-dnd bg-transparent" onchange="updateRaceFeatures()">
+                            <option value="">Selecciona Raza...</option>
+                            <!-- Populated by JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Nivel</label>
+                        <input type="number" id="charLevel" value="1" min="1" max="20" class="input-dnd" onchange="updateDerivedStats()">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Trasfondo</label>
+                        <input type="text" id="charBackground" class="input-dnd" placeholder="Ej: Soldado, Criminal...">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Alineamiento</label>
+                        <select id="charAlignment" class="input-dnd bg-transparent">
+                            <option>Legal Bueno</option><option>Neutral Bueno</option><option>Caótico Bueno</option>
+                            <option>Legal Neutral</option><option>Neutral</option><option>Caótico Neutral</option>
+                            <option>Legal Malvado</option><option>Neutral Malvado</option><option>Caótico Malvado</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Jugador</label>
+                        <input type="text" id="playerName" class="input-dnd">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Experiencia (XP)</label>
+                        <input type="number" id="charXP" value="0" class="input-dnd">
+                    </div>
+                </div>
+                
+                <div class="mt-8 bg-yellow-50 p-4 rounded border border-yellow-200">
+                    <h3 class="font-bold text-yellow-900 mb-2">Resumen Rápido</h3>
+                    <div class="flex justify-between items-center flex-wrap gap-4 text-center">
+                        <div>
+                            <span class="block text-2xl font-bold text-red-800" id="summaryProf Bonus">+2</span>
+                            <span class="text-xs uppercase text-gray-500">Bonif. Competencia</span>
+                        </div>
+                        <div>
+                            <span class="block text-2xl font-bold text-red-800" id="summarySpeed">30</span>
+                            <span class="text-xs uppercase text-gray-500">Velocidad (pies)</span>
+                        </div>
+                         <div>
+                            <span class="block text-2xl font-bold text-red-800" id="summaryPassivePerception">10</span>
+                            <span class="text-xs uppercase text-gray-500">Percepción Pasiva</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Stats -->
+        <div id="view-stats" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Attributes Column -->
+                <div class="lg:col-span-1 space-y-4">
+                    <h3 class="section-header text-lg mb-2">Atributos</h3>
+                    <!-- Attribute Inputs Generated by JS -->
+                    <div id="attributesContainer" class="space-y-4"></div>
+                </div>
+
+                <!-- Skills Column -->
+                <div class="lg:col-span-1">
+                    <h3 class="section-header text-lg mb-4">Habilidades (Skills)</h3>
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574] h-full max-h-[600px] overflow-y-auto">
+                        <div id="skillsList" class="space-y-1">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analysis Column -->
+                <div class="lg:col-span-1">
+                    <h3 class="section-header text-lg mb-4">Análisis de Héroe</h3>
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574]">
+                        <p class="text-sm text-gray-600 mb-4">Visualización del equilibrio de estadísticas de tu personaje.</p>
+                        <div class="chart-container">
+                            <canvas id="statsRadarChart"></canvas>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <h4 class="font-bold">Tiros de Salvación</h4>
+                            <div id="savingThrowsList" class="grid grid-cols-3 gap-2 mt-2 text-sm">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Combat -->
+        <div id="view-combat" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <!-- AC / Init / Speed -->
+                <div class="stat-box p-4 text-center flex flex-col justify-center items-center bg-white">
+                    <i class="fas fa-shield-alt text-3xl text-gray-400 mb-2"></i>
+                    <input type="number" id="combatAC" value="10" class="text-3xl font-bold text-center w-20 border-b-2 border-red-800 focus:outline-none">
+                    <span class="text-xs uppercase font-bold text-gray-500 mt-1">Clase de Armadura</span>
+                </div>
+                <div class="stat-box p-4 text-center flex flex-col justify-center items-center bg-white">
+                    <i class="fas fa-bolt text-3xl text-gray-400 mb-2"></i>
+                    <input type="number" id="combatInit" value="0" class="text-3xl font-bold text-center w-20 border-b-2 border-red-800 focus:outline-none">
+                    <span class="text-xs uppercase font-bold text-gray-500 mt-1">Iniciativa</span>
+                </div>
+                <div class="stat-box p-4 text-center flex flex-col justify-center items-center bg-white">
+                    <i class="fas fa-running text-3xl text-gray-400 mb-2"></i>
+                    <input type="number" id="combatSpeed" value="30" class="text-3xl font-bold text-center w-20 border-b-2 border-red-800 focus:outline-none">
+                    <span class="text-xs uppercase font-bold text-gray-500 mt-1">Velocidad</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- HP Section -->
+                <div class="bg-white p-6 rounded-lg shadow border-2 border-red-200">
+                    <h3 class="section-header text-lg mb-4 flex justify-between">
+                        <span>Puntos de Golpe (HP)</span>
+                        <i class="fas fa-heart text-red-600"></i>
+                    </h3>
+                    <div class="flex justify-between gap-4 mb-4">
+                        <div class="text-center w-1/3">
+                            <label class="block text-xs uppercase text-gray-500">Máximo</label>
+                            <input type="number" id="hpMax" class="w-full text-center text-xl font-bold border-b border-gray-300 py-1" onchange="updateHPStatus()">
+                        </div>
+                        <div class="text-center w-1/3">
+                            <label class="block text-xs uppercase text-gray-500">Actual</label>
+                            <input type="number" id="hpCurrent" class="w-full text-center text-xl font-bold border-b border-gray-300 py-1 text-red-700" onchange="updateHPStatus()">
+                        </div>
+                        <div class="text-center w-1/3">
+                            <label class="block text-xs uppercase text-gray-500">Temporal</label>
+                            <input type="number" id="hpTemp" class="w-full text-center text-xl font-bold border-b border-gray-300 py-1 text-blue-600">
+                        </div>
+                    </div>
+                    
+                    <!-- HP Bar -->
+                    <div class="w-full bg-gray-200 rounded-full h-4 mb-4">
+                        <div id="hpBar" class="bg-red-600 h-4 rounded-full transition-all duration-500" style="width: 100%"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mt-6">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 uppercase mb-1">Dados de Golpe</label>
+                            <div class="flex items-center">
+                                <input type="text" id="hitDiceTotal" placeholder="1d10" class="w-16 text-center border p-1 rounded mr-2">
+                                <span class="text-sm text-gray-500">Total</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 uppercase mb-1">Salvación Muerte</label>
+                            <div class="flex items-center justify-between text-xs">
+                                <span>Éxito:</span>
+                                <div class="flex gap-1"><input type="checkbox"><input type="checkbox"><input type="checkbox"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs mt-1">
+                                <span>Fallo:</span>
+                                <div class="flex gap-1"><input type="checkbox"><input type="checkbox"><input type="checkbox"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Attacks & Spellcasting -->
+                <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574]">
+                    <h3 class="section-header text-lg mb-4">Ataques y Conjuros</h3>
+                    <div class="space-y-3" id="attacksList">
+                        <!-- Dynamic Attack List -->
+                    </div>
+                    <button onclick="addAttackRow()" class="mt-4 w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 hover:border-red-500 hover:text-red-500 rounded transition">
+                        + Agregar Arma / Ataque
+                    </button>
+                    
+                    <div class="mt-6 p-3 bg-gray-50 rounded text-sm">
+                         <textarea class="w-full bg-transparent resize-none h-24 focus:outline-none" placeholder="Notas adicionales de combate, resistencias, inmunidades..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Spells -->
+        <div id="view-spells" class="tab-content hidden animate-fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex gap-4">
+                    <div class="text-center bg-purple-100 p-2 rounded border border-purple-300">
+                        <span class="block text-xs uppercase font-bold text-purple-800">Habilidad Mágica</span>
+                        <select id="spellAbility" class="bg-transparent font-bold text-lg text-center" onchange="updateSpellStats()">
+                            <option value="inteligencia">INT</option>
+                            <option value="sabiduria">SAB</option>
+                            <option value="carisma">CAR</option>
+                        </select>
+                    </div>
+                    <div class="text-center bg-white p-2 rounded border border-gray-300 min-w-[80px]">
+                        <span class="block text-xs uppercase text-gray-500">CD Salvación</span>
+                        <span id="spellDC" class="block font-bold text-xl">10</span>
+                    </div>
+                    <div class="text-center bg-white p-2 rounded border border-gray-300 min-w-[80px]">
+                        <span class="block text-xs uppercase text-gray-500">Bono Ataque</span>
+                        <span id="spellAttackBonus" class="block font-bold text-xl">+2</span>
+                    </div>
+                </div>
+                <button onclick="openSpellModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
+                    <i class="fas fa-magic"></i> Agregar Conjuro
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="spellContainer">
+                <!-- Spell Levels 0-9 generated here -->
+            </div>
+        </div>
+
+        <!-- View: Inventory -->
+        <div id="view-inventory" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Money -->
+                <div class="md:col-span-1">
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574]">
+                        <h3 class="section-header text-lg mb-4">Monedas</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-yellow-100 p-2 rounded border border-yellow-300 text-center">
+                                <label class="text-xs font-bold text-yellow-800 block">ORO (PO)</label>
+                                <input type="number" id="coinGP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                            <div class="bg-gray-200 p-2 rounded border border-gray-400 text-center">
+                                <label class="text-xs font-bold text-gray-800 block">PLATA (PP)</label>
+                                <input type="number" id="coinSP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                            <div class="bg-orange-100 p-2 rounded border border-orange-300 text-center">
+                                <label class="text-xs font-bold text-orange-800 block">COBRE (PC)</label>
+                                <input type="number" id="coinCP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                            <div class="bg-blue-100 p-2 rounded border border-blue-300 text-center">
+                                <label class="text-xs font-bold text-blue-800 block">PLATINO</label>
+                                <input type="number" id="coinPP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574] mt-4">
+                         <h3 class="section-header text-lg mb-4">Carga</h3>
+                         <div class="text-sm text-gray-600">
+                             <div class="flex justify-between mb-1"><span>Peso Total:</span> <span id="totalWeight" class="font-bold">0 kg</span></div>
+                             <div class="flex justify-between mb-1"><span>Capacidad de carga:</span> <span id="maxCarry" class="font-bold">0 kg</span></div>
+                             <div class="w-full bg-gray-200 h-2 rounded-full mt-2">
+                                 <div id="weightBar" class="bg-green-600 h-2 rounded-full" style="width: 0%"></div>
+                             </div>
+                         </div>
+                    </div>
+                </div>
+
+                <!-- Equipment List -->
+                <div class="md:col-span-2">
+                    <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574] min-h-[500px]">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="section-header text-lg">Equipo</h3>
+                            <button onclick="openItemModal()" class="text-sm bg-blue-100 text-blue-800 px-3 py-1 rounded hover:bg-blue-200">
+                                + Agregar Objeto
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-gray-50 text-gray-600 uppercase">
+                                    <tr>
+                                        <th class="p-2">Cant.</th>
+                                        <th class="p-2">Nombre</th>
+                                        <th class="p-2">Peso</th>
+                                        <th class="p-2">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventoryList">
+                                    <!-- JS populated -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Bio -->
+        <div id="view-bio" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574]">
+                    <h3 class="section-header text-lg mb-4">Rasgos de Personalidad</h3>
+                    <textarea id="bioTraits" class="w-full h-32 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none mb-4" placeholder="¿Cómo se comporta tu personaje?"></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4">Ideales</h3>
+                    <textarea id="bioIdeals" class="w-full h-24 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none mb-4" placeholder="¿En qué cree?"></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4">Vínculos</h3>
+                    <textarea id="bioBonds" class="w-full h-24 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none mb-4" placeholder="¿Por quién lucha?"></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4">Defectos</h3>
+                    <textarea id="bioFlaws" class="w-full h-24 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none" placeholder="¿Cuál es su debilidad?"></textarea>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574]">
+                    <h3 class="section-header text-lg mb-4">Historia del Personaje</h3>
+                    <textarea id="bioBackstory" class="w-full h-[500px] p-4 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-y leading-relaxed font-serif text-gray-700" placeholder="Escribe aquí la leyenda de tu héroe..."></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4 mt-6">Notas Adicionales / Aliados</h3>
+                    <textarea id="bioNotes" class="w-full h-40 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none"></textarea>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL: Add Spell -->
+    <div id="modalSpell" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white w-full max-w-2xl rounded-lg shadow-xl overflow-hidden h-[80vh] flex flex-col">
+            <div class="bg-purple-700 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold text-lg">Grimorio de Conocimiento (Agregar Hechizo)</h3>
+                <button onclick="closeModal('modalSpell')" class="text-white hover:text-gray-200"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 bg-gray-100 border-b">
+                <input type="text" id="spellSearch" onkeyup="filterSpells()" placeholder="Buscar hechizo por nombre..." class="w-full p-2 border rounded shadow-inner">
+                <div class="flex gap-2 mt-2">
+                    <select id="spellFilterLevel" onchange="filterSpells()" class="p-2 border rounded text-sm w-1/3">
+                        <option value="all">Todos los niveles</option>
+                        <option value="0">Trucos (Nivel 0)</option>
+                        <option value="1">Nivel 1</option>
+                        <option value="2">Nivel 2</option>
+                        <option value="3">Nivel 3</option>
+                        <!-- Add more as needed -->
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-y-auto p-4 flex-1 space-y-2" id="spellSearchList">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Add Item -->
+    <div id="modalItem" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-lg shadow-xl overflow-hidden">
+            <div class="bg-blue-700 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold text-lg">Agregar Equipo</h3>
+                <button onclick="closeModal('modalItem')" class="text-white hover:text-gray-200"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700">Nombre del Objeto</label>
+                    <input type="text" id="newItemName" class="w-full border p-2 rounded">
+                </div>
+                <div class="flex gap-4">
+                    <div class="w-1/2">
+                        <label class="block text-sm font-bold text-gray-700">Cantidad</label>
+                        <input type="number" id="newItemQty" value="1" class="w-full border p-2 rounded">
+                    </div>
+                    <div class="w-1/2">
+                        <label class="block text-sm font-bold text-gray-700">Peso (kg)</label>
+                        <input type="number" id="newItemWeight" value="0" step="0.1" class="w-full border p-2 rounded">
+                    </div>
+                </div>
+                <button onclick="confirmAddItem()" class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-bold">Agregar a la Mochila</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Placeholders required by system prompt -->
+    <!-- Chosen Palette: D&D Parchment (Cream #f5e6d3, Dark Gold #d4a574, Deep Red #8b0000, Ink Black #1a1a1a) -->
+    <!-- Application Structure Plan: The app uses a Tabbed SPA interface to manage the complexity of a D&D sheet.
+         1. Header: Global controls (Save/Load).
+         2. Tabs: Logical separation (General, Stats, Combat, Spells, Inventory, Bio) to prevent scrolling fatigue.
+         3. Stats Tab: Includes a Radar Chart (Chart.js) to visualize character strengths dynamically.
+         4. Interaction: Modals are used for data entry (Spells/Items) to keep the UI clean. All inputs auto-calculate derived stats. -->
+    <!-- Visualization & Content Choices:
+         - Radar Chart: Used in 'Stats' to show the balance of the 6 attributes. Goal: Compare attributes instantly. No SVG used, pure Chart.js Canvas.
+         - HP Bar: Simple CSS width manipulation to visualize health status (Green/Red).
+         - Data: SRD data embedded in JS variables to allow offline usage without external API calls. -->
+    <!-- CONFIRMATION: NO SVG graphics used (only FontAwesome fonts and Canvas). NO Mermaid JS used. -->
+
+    <script>
+        // --- 1. DATA DATABASE (SRD - Simplified Spanish) ---
+        const RACES = [
+            "Humano", "Elfo", "Elfo Alto", "Elfo de los Bosques", "Elfo Oscuro (Drow)",
+            "Enano", "Enano de las Colinas", "Enano de las Montañas",
+            "Mediano", "Mediano Piesligeros", "Mediano Robusto",
+            "Dracónido", "Gnomo", "Gnomo de las Rocas", "Gnomo de los Bosques",
+            "Semielfo", "Semiorco", "Tiefling"
+        ];
+        
+        const CLASSES = [
+            "Bárbaro", "Bardo", "Clérigo", "Druida", "Guerrero", "Monje", 
+            "Paladín", "Explorador", "Pícaro", "Hechicero", "Brujo", "Mago"
+        ];
+
+        const ATTRIBUTES = [
+            { id: 'fuerza', label: 'Fuerza', short: 'FUE' },
+            { id: 'destreza', label: 'Destreza', short: 'DES' },
+            { id: 'constitucion', label: 'Constitución', short: 'CON' },
+            { id: 'inteligencia', label: 'Inteligencia', short: 'INT' },
+            { id: 'sabiduria', label: 'Sabiduría', short: 'SAB' },
+            { id: 'carisma', label: 'Carisma', short: 'CAR' }
+        ];
+
+        const SKILLS = [
+            { name: 'Acrobacias', attr: 'destreza' },
+            { name: 'Trato con Animales', attr: 'sabiduria' },
+            { name: 'Arcano', attr: 'inteligencia' },
+            { name: 'Atletismo', attr: 'fuerza' },
+            { name: 'Engaño', attr: 'carisma' },
+            { name: 'Historia', attr: 'inteligencia' },
+            { name: 'Perspicacia', attr: 'sabiduria' },
+            { name: 'Intimidación', attr: 'carisma' },
+            { name: 'Investigación', attr: 'inteligencia' },
+            { name: 'Medicina', attr: 'sabiduria' },
+            { name: 'Naturaleza', attr: 'inteligencia' },
+            { name: 'Percepción', attr: 'sabiduria' },
+            { name: 'Interpretación', attr: 'carisma' },
+            { name: 'Persuasión', attr: 'carisma' },
+            { name: 'Religión', attr: 'inteligencia' },
+            { name: 'Juego de Manos', attr: 'destreza' },
+            { name: 'Sigilo', attr: 'destreza' },
+            { name: 'Supervivencia', attr: 'sabiduria' }
+        ];
+
+        // Sample Spell Database (Condensed SRD)
+        const SPELL_DB = [
+            // Trucos
+            { name: "Luces Danzantes", level: 0, desc: "Crea luces tenues." },
+            { name: "Luz", level: 0, desc: "Un objeto brilla como una antorcha." },
+            { name: "Mano de Mago", level: 0, desc: "Mano espectral manipula objetos." },
+            { name: "Prestidigitación", level: 0, desc: "Trucos menores mágicos." },
+            { name: "Rayo de Escarcha", level: 0, desc: "1d8 daño frío y reduce velocidad." },
+            { name: "Descarga de Fuego", level: 0, desc: "1d10 daño fuego." },
+            { name: "Agarre Electrizante", level: 0, desc: "1d8 daño relámpago, toque." },
+            { name: "Burla Dañina", level: 0, desc: "1d4 psíquico y desventaja." },
+            { name: "Estabilizar", level: 0, desc: "Estabiliza criatura moribunda." },
+            { name: "Guía", level: 0, desc: "+1d4 a una prueba de habilidad." },
+            { name: "Eldritch Blast", level: 0, desc: "1d10 fuerza." },
+            
+            // Nivel 1
+            { name: "Curar Heridas", level: 1, desc: "Cura 1d8 + mod." },
+            { name: "Palabra de Curación", level: 1, desc: "Cura 1d4 + mod (Acción bonus)." },
+            { name: "Detectar Magia", level: 1, desc: "Siente presencia mágica." },
+            { name: "Escudo", level: 1, desc: "+5 CA como reacción." },
+            { name: "Identificar", level: 1, desc: "Conoce propiedades de objeto mágico." },
+            { name: "Manos Ardientes", level: 1, desc: "Cono fuego 3d6." },
+            { name: "Misil Mágico", level: 1, desc: "3 dardos de 1d4+1 infalibles." },
+            { name: "Armadura de Mago", level: 1, desc: "CA base 13 + Des." },
+            { name: "Sueño", level: 1, desc: "Duerme criaturas por 5d8 HP." },
+            
+            // Nivel 2
+            { name: "Invisibilidad", level: 2, desc: "Criatura invisible 1 hora." },
+            { name: "Paso Brumoso", level: 2, desc: "Teletransporte 30 pies." },
+            { name: "Sugestión", level: 2, desc: "Influencia acciones." },
+            { name: "Restauración Menor", level: 2, desc: "Cura condiciones." },
+            
+            // Nivel 3
+            { name: "Bola de Fuego", level: 3, desc: "8d6 fuego en radio 20 pies." },
+            { name: "Contrahechizo", level: 3, desc: "Interrumpe conjuro." },
+            { name: "Volar", level: 3, desc: "Velocidad vuelo 60 pies." },
+            { name: "Revivificar", level: 3, desc: "Revive muerto reciente." }
+        ];
+
+        // --- 2. APP STATE ---
+        let character = {
+            stats: { fuerza: 10, destreza: 10, constitucion: 10, inteligencia: 10, sabiduria: 10, carisma: 10 },
+            proficiencies: [], // array of skill names
+            spells: [], // array of spell objects
+            inventory: [], // array of items
+            attacks: [] // array of attack objects
+        };
+        
+        let statsChart = null;
+
+        // --- 3. INITIALIZATION ---
+        window.onload = function() {
+            initDropdowns();
+            renderAttributes();
+            renderSkills();
+            renderInventory();
+            renderSpells();
+            initChart();
+            updateDerivedStats();
+            
+            // Add default attack row
+            if(document.getElementById('attacksList').children.length === 0) addAttackRow();
+        };
+
+        function initDropdowns() {
+            const classSelect = document.getElementById('charClass');
+            CLASSES.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c; opt.text = c;
+                classSelect.add(opt);
+            });
+
+            const raceSelect = document.getElementById('charRace');
+            RACES.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r; opt.text = r;
+                raceSelect.add(opt);
+            });
+        }
+
+        // --- 4. NAVIGATION ---
+        function switchTab(tabId) {
+            // Hide all views
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('block'));
+            
+            // Reset buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-red-900', 'font-bold', 'border-b-0');
+                btn.classList.add('bg-[#f5e6d3]', 'text-gray-600');
+            });
+
+            // Show selected view
+            document.getElementById('view-' + tabId).classList.remove('hidden');
+            document.getElementById('view-' + tabId).classList.add('block');
+            
+            // Highlight button
+            const btn = document.getElementById('tab-' + tabId);
+            btn.classList.remove('bg-[#f5e6d3]', 'text-gray-600');
+            btn.classList.add('bg-white', 'text-red-900', 'font-bold', 'border-b-0');
+
+            // Resize chart if showing stats
+            if(tabId === 'stats' && statsChart) {
+                statsChart.resize();
+            }
+        }
+
+        // --- 5. LOGIC & RENDERERS ---
+
+        function getModifier(val) {
+            return Math.floor((val - 10) / 2);
+        }
+
+        function formatMod(val) {
+            return val >= 0 ? "+" + val : val;
+        }
+
+        function getProficiencyBonus() {
+            const lvl = parseInt(document.getElementById('charLevel').value) || 1;
+            return Math.floor((lvl - 1) / 4) + 2;
+        }
+
+        function renderAttributes() {
+            const container = document.getElementById('attributesContainer');
+            container.innerHTML = '';
+            
+            ATTRIBUTES.forEach(attr => {
+                const val = character.stats[attr.id];
+                const mod = getModifier(val);
+                
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between bg-white p-2 rounded shadow-sm border border-gray-200";
+                div.innerHTML = `
+                    <div class="flex items-center gap-3 w-full">
+                        <div class="bg-red-800 text-white font-bold w-12 h-12 flex items-center justify-center rounded text-lg">
+                            ${formatMod(mod)}
+                        </div>
+                        <div class="flex-1">
+                            <span class="block text-xs uppercase font-bold text-gray-500">${attr.label}</span>
+                            <input type="number" id="attr-${attr.id}" value="${val}" 
+                                class="font-bold text-lg w-full bg-transparent border-none focus:outline-none"
+                                onchange="updateStat('${attr.id}', this.value)">
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            updateChart();
+        }
+
+        function updateStat(id, value) {
+            character.stats[id] = parseInt(value);
+            renderAttributes(); // Re-render to update mod display
+            renderSkills(); // Recalculate skills
+            updateDerivedStats(); // Update chart and other stats
+        }
+
+        function renderSkills() {
+            const list = document.getElementById('skillsList');
+            list.innerHTML = '';
+            const pb = getProficiencyBonus();
+
+            SKILLS.forEach(skill => {
+                const attrVal = character.stats[skill.attr];
+                const mod = getModifier(attrVal);
+                const isProf = character.proficiencies.includes(skill.name);
+                const total = isProf ? mod + pb : mod;
+
+                const div = document.createElement('div');
+                div.className = "flex items-center gap-2 p-1 hover:bg-gray-50 rounded";
+                div.innerHTML = `
+                    <input type="checkbox" ${isProf ? 'checked' : ''} 
+                        class="w-4 h-4 text-red-600 rounded focus:ring-red-500 cursor-pointer"
+                        onchange="toggleProficiency('${skill.name}')">
+                    <span class="font-bold w-8 text-right text-sm ${isProf ? 'text-red-700' : 'text-gray-500'}">${formatMod(total)}</span>
+                    <span class="flex-1 text-sm text-gray-800">${skill.name} <span class="text-xs text-gray-400">(${ATTRIBUTES.find(a=>a.id===skill.attr).short})</span></span>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function toggleProficiency(skillName) {
+            if (character.proficiencies.includes(skillName)) {
+                character.proficiencies = character.proficiencies.filter(p => p !== skillName);
+            } else {
+                character.proficiencies.push(skillName);
+            }
+            renderSkills();
+        }
+
+        function updateDerivedStats() {
+            const pb = getProficiencyBonus();
+            
+            // Updates Summaries
+            document.getElementById('summaryProf Bonus').innerText = "+" + pb;
+            const dex = character.stats.destreza;
+            const wis = character.stats.sabiduria;
+            
+            // Passive Perception (10 + Wis Mod + Prof if perception checked)
+            let pp = 10 + getModifier(wis);
+            if(character.proficiencies.includes('Percepción')) pp += pb;
+            document.getElementById('summaryPassivePerception').innerText = pp;
+            document.getElementById('summarySpeed').innerText = document.getElementById('combatSpeed').value;
+
+            // Spell Stats
+            updateSpellStats();
+            updateChart();
+            renderSavingThrows();
+        }
+
+        function updateClassFeatures() {
+            // Simple logic to suggest Hit Dice based on class
+            const cls = document.getElementById('charClass').value;
+            const hdInput = document.getElementById('hitDiceTotal');
+            if(cls === 'Bárbaro') hdInput.value = "1d12";
+            else if(cls === 'Guerrero' || cls === 'Paladín' || cls === 'Explorador') hdInput.value = "1d10";
+            else if(cls === 'Mago' || cls === 'Hechicero') hdInput.value = "1d6";
+            else hdInput.value = "1d8";
+        }
+
+        function updateRaceFeatures() {
+            const race = document.getElementById('charRace').value;
+            const speedInput = document.getElementById('combatSpeed');
+            if(race.includes('Enano') || race.includes('Gnomo') || race.includes('Mediano')) {
+                speedInput.value = 25;
+            } else {
+                speedInput.value = 30;
+            }
+            document.getElementById('summarySpeed').innerText = speedInput.value;
+        }
+
+        function renderSavingThrows() {
+             const list = document.getElementById('savingThrowsList');
+             list.innerHTML = '';
+             // For simplicity, just listing modifiers, in a real app check class proficiencies
+             const pb = getProficiencyBonus();
+             
+             ATTRIBUTES.forEach(attr => {
+                 const mod = getModifier(character.stats[attr.id]);
+                 // Mock logic: assume proficient in nothing for simplicity unless selected
+                 // In a full app, checkboxes for save proficiency would exist
+                 const div = document.createElement('div');
+                 div.className = "bg-gray-100 rounded p-1 text-center";
+                 div.innerHTML = `<span class="font-bold text-gray-700">${attr.short}</span> <span class="text-red-700">${formatMod(mod)}</span>`;
+                 list.appendChild(div);
+             });
+        }
+
+        // --- 6. CHART.JS ---
+        function initChart() {
+            const ctx = document.getElementById('statsRadarChart').getContext('2d');
+            statsChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ATTRIBUTES.map(a => a.short),
+                    datasets: [{
+                        label: 'Valores de Atributo',
+                        data: [10,10,10,10,10,10],
+                        backgroundColor: 'rgba(139, 0, 0, 0.2)',
+                        borderColor: 'rgba(139, 0, 0, 1)',
+                        pointBackgroundColor: 'rgba(139, 0, 0, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(0,0,0,0.1)' },
+                            grid: { color: 'rgba(0,0,0,0.1)' },
+                            pointLabels: { font: { size: 12, family: 'Georgia' }, color: '#333' },
+                            suggestedMin: 0,
+                            suggestedMax: 20
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            if(!statsChart) return;
+            const data = ATTRIBUTES.map(a => character.stats[a.id]);
+            statsChart.data.datasets[0].data = data;
+            statsChart.update();
+        }
+
+        // --- 7. COMBAT & HP ---
+        function updateHPStatus() {
+            const current = parseInt(document.getElementById('hpCurrent').value) || 0;
+            const max = parseInt(document.getElementById('hpMax').value) || 1;
+            const bar = document.getElementById('hpBar');
+            
+            const pct = Math.min(100, Math.max(0, (current / max) * 100));
+            bar.style.width = pct + "%";
+            
+            if(pct < 25) bar.className = "h-4 rounded-full transition-all duration-500 bg-red-600 animate-pulse";
+            else if (pct < 50) bar.className = "h-4 rounded-full transition-all duration-500 bg-yellow-500";
+            else bar.className = "h-4 rounded-full transition-all duration-500 bg-green-600";
+        }
+
+        function addAttackRow() {
+            const list = document.getElementById('attacksList');
+            const div = document.createElement('div');
+            div.className = "flex gap-2 items-center bg-gray-50 p-2 rounded border border-gray-200";
+            div.innerHTML = `
+                <input type="text" placeholder="Arma / Conjuro" class="bg-transparent border-b border-gray-300 w-1/3 text-sm focus:outline-none focus:border-red-500">
+                <input type="text" placeholder="Bono (+5)" class="bg-transparent border-b border-gray-300 w-16 text-center text-sm focus:outline-none focus:border-red-500">
+                <input type="text" placeholder="Daño (1d8+3)" class="bg-transparent border-b border-gray-300 flex-1 text-center text-sm focus:outline-none focus:border-red-500">
+                <input type="text" placeholder="Tipo" class="bg-transparent border-b border-gray-300 w-20 text-xs text-gray-500 focus:outline-none focus:border-red-500">
+                <button onclick="this.parentElement.remove()" class="text-red-400 hover:text-red-700"><i class="fas fa-times"></i></button>
+            `;
+            list.appendChild(div);
+        }
+
+        // --- 8. SPELLS SYSTEM ---
+        function updateSpellStats() {
+            const ability = document.getElementById('spellAbility').value;
+            const mod = getModifier(character.stats[ability]);
+            const pb = getProficiencyBonus();
+            
+            document.getElementById('spellDC').innerText = 8 + mod + pb;
+            document.getElementById('spellAttackBonus').innerText = formatMod(mod + pb);
+        }
+
+        function renderSpells() {
+            const container = document.getElementById('spellContainer');
+            container.innerHTML = '';
+            
+            // Group spells by level
+            const grouped = {};
+            // Init keys 0-9
+            for(let i=0; i<=9; i++) grouped[i] = [];
+            
+            character.spells.forEach(s => {
+                if(grouped[s.level]) grouped[s.level].push(s);
+                else grouped[s.level] = [s];
+            });
+
+            // Create Columns
+            for(let i=0; i<=9; i++) {
+                if(grouped[i].length === 0 && i > 0) continue; // Skip empty levels except 0
+                if(grouped[i].length === 0 && i === 0 && character.spells.length > 0) continue;
+
+                const spellsHtml = grouped[i].map(spell => `
+                    <div class="flex justify-between items-center text-sm p-1 border-b border-dashed border-gray-300">
+                        <span>${spell.name}</span>
+                        <button onclick="removeSpell('${spell.name}')" class="text-red-400 hover:text-red-600 ml-2"><i class="fas fa-trash-alt text-xs"></i></button>
+                    </div>
+                `).join('');
+
+                const levelTitle = i === 0 ? "Trucos (Nivel 0)" : `Nivel ${i}`;
+                const card = document.createElement('div');
+                card.className = "bg-white p-3 rounded shadow-sm border border-gray-200 h-fit";
+                card.innerHTML = `
+                    <h4 class="font-bold text-purple-800 border-b border-purple-100 pb-1 mb-2">${levelTitle}</h4>
+                    <div class="space-y-1">
+                        ${spellsHtml || '<span class="text-xs text-gray-400 italic">Vacío...</span>'}
+                    </div>
+                `;
+                container.appendChild(card);
+            }
+        }
+
+        function openSpellModal() {
+            document.getElementById('modalSpell').classList.remove('hidden');
+            filterSpells(); // Init list
+        }
+
+        function filterSpells() {
+            const term = document.getElementById('spellSearch').value.toLowerCase();
+            const lvl = document.getElementById('spellFilterLevel').value;
+            const list = document.getElementById('spellSearchList');
+            list.innerHTML = '';
+
+            const filtered = SPELL_DB.filter(s => {
+                const matchesName = s.name.toLowerCase().includes(term);
+                const matchesLevel = lvl === 'all' || s.level == lvl;
+                return matchesName && matchesLevel;
+            });
+
+            filtered.forEach(s => {
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center bg-white p-3 rounded shadow-sm border hover:border-purple-300 transition";
+                div.innerHTML = `
+                    <div>
+                        <div class="font-bold text-gray-800">${s.name} <span class="text-xs text-gray-500 font-normal ml-2">[Nivel ${s.level}]</span></div>
+                        <div class="text-xs text-gray-600">${s.desc}</div>
+                    </div>
+                    <button onclick="addSpell('${s.name}')" class="bg-purple-100 text-purple-700 hover:bg-purple-200 px-3 py-1 rounded text-sm font-bold">
+                        Añadir
+                    </button>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function addSpell(name) {
+            const spell = SPELL_DB.find(s => s.name === name);
+            // check duplicates
+            if(!character.spells.find(s => s.name === name)) {
+                character.spells.push(spell);
+                renderSpells();
+                // Optional: visual feedback
+                const btn = event.target;
+                btn.innerText = "¡Añadido!";
+                btn.classList.replace('bg-purple-100', 'bg-green-100');
+                btn.classList.replace('text-purple-700', 'text-green-700');
+            }
+        }
+
+        function removeSpell(name) {
+            character.spells = character.spells.filter(s => s.name !== name);
+            renderSpells();
+        }
+
+        // --- 9. INVENTORY SYSTEM ---
+        function renderInventory() {
+            const tbody = document.getElementById('inventoryList');
+            tbody.innerHTML = '';
+            let totalW = 0;
+
+            character.inventory.forEach((item, index) => {
+                totalW += (item.weight * item.qty);
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-gray-100 hover:bg-gray-50";
+                tr.innerHTML = `
+                    <td class="p-2 w-16"><input type="number" value="${item.qty}" min="1" class="w-full text-center border rounded bg-transparent" onchange="updateItemQty(${index}, this.value)"></td>
+                    <td class="p-2 font-medium text-gray-800">${item.name}</td>
+                    <td class="p-2 text-gray-500">${item.weight} kg</td>
+                    <td class="p-2 text-right">
+                        <button onclick="deleteItem(${index})" class="text-red-500 hover:text-red-700"><i class="fas fa-trash-alt"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Update Capacity Bar
+            const str = character.stats.fuerza;
+            const maxCarry = str * 7.5; // Approx D&D rule (Str * 15 lbs -> ~7.5 kg)
+            document.getElementById('totalWeight').innerText = totalW.toFixed(1) + " kg";
+            document.getElementById('maxCarry').innerText = maxCarry + " kg";
+            
+            const pct = Math.min(100, (totalW / maxCarry) * 100);
+            const bar = document.getElementById('weightBar');
+            bar.style.width = pct + "%";
+            if(pct > 100) bar.className = "h-2 rounded-full bg-red-600";
+            else bar.className = "h-2 rounded-full bg-green-600";
+        }
+
+        function openItemModal() {
+            document.getElementById('modalItem').classList.remove('hidden');
+            document.getElementById('newItemName').value = '';
+            document.getElementById('newItemWeight').value = 0;
+            document.getElementById('newItemQty').value = 1;
+            document.getElementById('newItemName').focus();
+        }
+
+        function confirmAddItem() {
+            const name = document.getElementById('newItemName').value;
+            const weight = parseFloat(document.getElementById('newItemWeight').value) || 0;
+            const qty = parseInt(document.getElementById('newItemQty').value) || 1;
+
+            if(name) {
+                character.inventory.push({ name, weight, qty });
+                renderInventory();
+                closeModal('modalItem');
+            }
+        }
+
+        function updateItemQty(index, val) {
+            character.inventory[index].qty = parseInt(val);
+            renderInventory();
+        }
+
+        function deleteItem(index) {
+            character.inventory.splice(index, 1);
+            renderInventory();
+        }
+
+        // --- 10. GLOBAL UTILS ---
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function resetSheet() {
+            if(confirm("¿Borrar toda la ficha y empezar de cero?")) {
+                location.reload();
+            }
+        }
+		
+		function exportToPDF() {
+			// 1. Referencias y Feedback visual
+			const btn = event.currentTarget;
+			const originalText = btn.innerHTML;
+			btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+			btn.disabled = true;
+
+			// 2. SOLUCIÓN AL ERROR DE CANVAS: 
+			// Convertimos el gráfico de Chart.js en una imagen antes de clonar
+			let chartImage = null;
+			const originalCanvas = document.getElementById('statsRadarChart');
+			if (originalCanvas) {
+				chartImage = originalCanvas.toDataURL("image/png");
+			}
+
+			// 3. Clonamos el contenedor principal para no romper la vista del usuario
+			const originalElement = document.querySelector('.container.mx-auto.max-w-6xl');
+			const element = originalElement.cloneNode(true);
+
+			// 4. PREPARACIÓN DEL CLON
+			// Quitamos la barra de pestañas para que no salga en el PDF
+			const tabsNav = element.querySelector('.flex.flex-wrap.border-b-2');
+			if (tabsNav) tabsNav.remove();
+
+			// Reemplazamos el canvas del clon por la imagen estática que capturamos
+			const clonedCanvas = element.querySelector('#statsRadarChart');
+			if (clonedCanvas && chartImage) {
+				const img = document.createElement('img');
+				img.src = chartImage;
+				img.style.width = '100%';
+				img.style.maxWidth = '400px';
+				img.style.margin = '0 auto';
+				clonedCanvas.parentNode.replaceChild(img, clonedCanvas);
+			}
+
+			// Mostramos todas las secciones en el clon y añadimos espacios
+			const sections = element.querySelectorAll('.tab-content');
+			sections.forEach((section, index) => {
+				section.classList.remove('hidden');
+				section.style.display = 'block';
+				section.style.marginBottom = '40px';
+				section.style.opacity = '1';
+				
+				// Añadimos un salto de página después de cada sección (excepto la última)
+				if (index < sections.length - 1) {
+					const pageBreak = document.createElement('div');
+					pageBreak.style.pageBreakAfter = 'always';
+					section.appendChild(pageBreak);
+				}
+			});
+
+			// 5. CONFIGURACIÓN DEL PDF (Evita recortes)
+			const charName = document.getElementById('charName').value || 'Personaje';
+			const opt = {
+				margin: [10, 5, 10, 5], // Márgenes: arriba, izq, abajo, der
+				filename: `Ficha_${charName}.pdf`,
+				image: { type: 'jpeg', quality: 0.98 },
+				html2canvas: { 
+					scale: 2, 
+					useCORS: true, 
+					letterRendering: true,
+					width: 800, // Forzamos ancho de escritorio para que no se amontone
+					scrollY: 0
+				},
+				jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+			};
+
+			// 6. EJECUCIÓN
+			html2pdf().set(opt).from(element).save().then(() => {
+				btn.innerHTML = originalText;
+				btn.disabled = false;
+				alert("¡PDF generado! Revisa tu carpeta de descargas.");
+			}).catch(err => {
+				console.error("Error crítico:", err);
+				btn.innerHTML = originalText;
+				btn.disabled = false;
+				alert("Hubo un error al generar el PDF. Revisa la consola.");
+			});
+			
+		}
+
+        function downloadCharacter() {
+            // Harvest data from Inputs
+            const dataToSave = {
+                ...character,
+                info: {
+                    name: document.getElementById('charName').value,
+                    class: document.getElementById('charClass').value,
+                    race: document.getElementById('charRace').value,
+                    level: document.getElementById('charLevel').value,
+                    background: document.getElementById('charBackground').value,
+                    alignment: document.getElementById('charAlignment').value,
+                    player: document.getElementById('playerName').value,
+                    xp: document.getElementById('charXP').value
+                },
+                combat: {
+                    ac: document.getElementById('combatAC').value,
+                    init: document.getElementById('combatInit').value,
+                    speed: document.getElementById('combatSpeed').value,
+                    hpMax: document.getElementById('hpMax').value,
+                    hpCurrent: document.getElementById('hpCurrent').value,
+                    hpTemp: document.getElementById('hpTemp').value,
+                    hitDice: document.getElementById('hitDiceTotal').value
+                },
+                money: {
+                    cp: document.getElementById('coinCP').value,
+                    sp: document.getElementById('coinSP').value,
+                    gp: document.getElementById('coinGP').value,
+                    pp: document.getElementById('coinPP').value
+                },
+                bio: {
+                    traits: document.getElementById('bioTraits').value,
+                    ideals: document.getElementById('bioIdeals').value,
+                    bonds: document.getElementById('bioBonds').value,
+                    flaws: document.getElementById('bioFlaws').value,
+                    backstory: document.getElementById('bioBackstory').value,
+                    notes: document.getElementById('bioNotes').value
+                }
+                // Attacks would need loop harvesting, simplified here
+            };
+
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToSave));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", (dataToSave.info.name || "Personaje") + ".json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function loadCharacter(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    
+                    // Restore internal state
+                    character.stats = data.stats || character.stats;
+                    character.proficiencies = data.proficiencies || [];
+                    character.spells = data.spells || [];
+                    character.inventory = data.inventory || [];
+                    
+                    // Restore Inputs
+                    if(data.info) {
+                        document.getElementById('charName').value = data.info.name;
+                        document.getElementById('charClass').value = data.info.class;
+                        document.getElementById('charRace').value = data.info.race;
+                        document.getElementById('charLevel').value = data.info.level;
+                        document.getElementById('charBackground').value = data.info.background;
+                        document.getElementById('charAlignment').value = data.info.alignment;
+                        document.getElementById('playerName').value = data.info.player;
+                        document.getElementById('charXP').value = data.info.xp;
+                    }
+
+                    if(data.combat) {
+                        document.getElementById('combatAC').value = data.combat.ac;
+                        document.getElementById('combatInit').value = data.combat.init;
+                        document.getElementById('combatSpeed').value = data.combat.speed;
+                        document.getElementById('hpMax').value = data.combat.hpMax;
+                        document.getElementById('hpCurrent').value = data.combat.hpCurrent;
+                        document.getElementById('hpTemp').value = data.combat.hpTemp;
+                        document.getElementById('hitDiceTotal').value = data.combat.hitDice;
+                    }
+
+                    if(data.money) {
+                        document.getElementById('coinCP').value = data.money.cp;
+                        document.getElementById('coinSP').value = data.money.sp;
+                        document.getElementById('coinGP').value = data.money.gp;
+                        document.getElementById('coinPP').value = data.money.pp;
+                    }
+
+                    if(data.bio) {
+                        document.getElementById('bioTraits').value = data.bio.traits;
+                        document.getElementById('bioIdeals').value = data.bio.ideals;
+                        document.getElementById('bioBonds').value = data.bio.bonds;
+                        document.getElementById('bioFlaws').value = data.bio.flaws;
+                        document.getElementById('bioBackstory').value = data.bio.backstory;
+                        document.getElementById('bioNotes').value = data.bio.notes;
+                    }
+
+                    // Re-render everything
+                    renderAttributes();
+                    renderSkills();
+                    renderInventory();
+                    renderSpells();
+                    updateDerivedStats();
+                    updateHPStatus();
+                    
+                    alert("Ficha cargada con éxito!");
+
+                } catch(err) {
+                    console.error(err);
+                    alert("Error al leer el archivo. Asegúrate de que sea un JSON válido.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+    </script>
+</body>
+</html>

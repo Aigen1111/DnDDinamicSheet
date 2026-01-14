@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Fichas D&D 5e</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="src/css/styles.css">
+</head>
+<body class="dnd-font text-gray-900 min-h-screen pb-12">
+
+    <!-- Header & Controls -->
+    <div class="bg-gradient-to-r from-red-900 to-red-700 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex flex-wrap justify-between items-center">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-dragon text-3xl"></i>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold">Generador D&D 5e</h1>
+                    <p class="text-xs text-red-200">Hoja de Personaje Interactiva</p>
+                </div>
+            </div>
+            <div class="flex gap-2 mt-2 md:mt-0">
+                <button onclick="resetSheet()" class="bg-red-800 hover:bg-red-900 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+                    <i class="fas fa-trash-alt"></i> Nuevo
+                </button>
+                <button onclick="document.getElementById('fileInput').click()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+                    <i class="fas fa-upload"></i> Cargar
+                </button>
+                <input type="file" id="fileInput" accept=".json" class="hidden" onchange="loadCharacter(event)">
+                <button onclick="downloadCharacter()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+                    <i class="fas fa-download"></i> Guardar
+                </button>
+                <button onclick="exportToPDF()" class="bg-orange-700 hover:bg-orange-800 text-white px-3 py-1.5 rounded text-sm transition flex items-center gap-2">
+                    <i class="fas fa-file-pdf"></i> PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container mx-auto px-4 mt-6 max-w-6xl">
+        
+        <!-- Tab Navigation -->
+        <div class="flex flex-wrap border-b-2 border-[#d4a574] mb-6 gap-1">
+            <button onclick="switchTab('general')" id="tab-general" class="tab-btn px-4 py-2 bg-white rounded-t-lg font-bold text-red-900 border-2 border-b-0 border-[#d4a574] hover:bg-red-50">General</button>
+            <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Estadísticas</button>
+            <button onclick="switchTab('combat')" id="tab-combat" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Combate</button>
+            <button onclick="switchTab('spells')" id="tab-spells" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Hechizos</button>
+            <button onclick="switchTab('inventory')" id="tab-inventory" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Inventario</button>
+            <button onclick="switchTab('bio')" id="tab-bio" class="tab-btn px-4 py-2 bg-[#f5e6d3] rounded-t-lg text-gray-600 hover:text-red-900 hover:bg-red-50">Biografía</button>
+        </div>
+
+        <!-- View: General -->
+        <div id="view-general" class="tab-content block animate-fade-in">
+            <div class="bg-white p-6 rounded-lg shadow-md border border-[#d4a574]">
+                <h2 class="section-header text-xl mb-4">Información del Personaje</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Nombre</label>
+                        <input type="text" id="charName" class="input-dnd text-lg" placeholder="Nombre del Héroe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Clase</label>
+                        <select id="charClass" class="input-dnd bg-transparent" onchange="updateClassFeatures()">
+                            <option value="">Selecciona Clase...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Raza</label>
+                        <select id="charRace" class="input-dnd bg-transparent" onchange="updateRaceFeatures()">
+                            <option value="">Selecciona Raza...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Nivel</label>
+                        <input type="number" id="charLevel" value="1" min="1" max="20" class="input-dnd" onchange="updateDerivedStats()">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Trasfondo</label>
+                        <input type="text" id="charBackground" class="input-dnd" placeholder="Ej: Soldado, Criminal...">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Alineamiento</label>
+                        <select id="charAlignment" class="input-dnd bg-transparent">
+                            <option>Legal Bueno</option><option>Neutral Bueno</option><option>Caótico Bueno</option>
+                            <option>Legal Neutral</option><option>Neutral</option><option>Caótico Neutral</option>
+                            <option>Legal Malvado</option><option>Neutral Malvado</option><option>Caótico Malvado</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Jugador</label>
+                        <input type="text" id="playerName" class="input-dnd">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 uppercase">Experiencia (XP)</label>
+                        <input type="number" id="charXP" value="0" class="input-dnd">
+                    </div>
+                </div>
+                
+                <div class="mt-8 bg-yellow-50 p-4 rounded border border-yellow-200">
+                    <h3 class="font-bold text-yellow-900 mb-2">Resumen Rápido</h3>
+                    <div class="flex justify-between items-center flex-wrap gap-4 text-center">
+                        <div>
+                            <span class="block text-2xl font-bold text-red-800" id="summaryProf Bonus">+2</span>
+                            <span class="text-xs uppercase text-gray-500">Bonif. Competencia</span>
+                        </div>
+                        <div>
+                            <span class="block text-2xl font-bold text-red-800" id="summarySpeed">30</span>
+                            <span class="text-xs uppercase text-gray-500">Velocidad (pies)</span>
+                        </div>
+                         <div>
+                            <span class="block text-2xl font-bold text-red-800" id="summaryPassivePerception">10</span>
+                            <span class="text-xs uppercase text-gray-500">Percepción Pasiva</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Stats -->
+        <div id="view-stats" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Attributes Column -->
+                <div class="lg:col-span-1 space-y-4">
+                    <h3 class="section-header text-lg mb-2">Atributos</h3>
+                    <div id="attributesContainer" class="space-y-4"></div>
+                </div>
+
+                <!-- Skills Column -->
+                <div class="lg:col-span-1">
+                    <h3 class="section-header text-lg mb-4">Habilidades (Skills)</h3>
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574] h-full max-h-[600px] overflow-y-auto">
+                        <div id="skillsList" class="space-y-1"></div>
+                    </div>
+                </div>
+
+                <!-- Analysis Column -->
+                <div class="lg:col-span-1">
+                    <h3 class="section-header text-lg mb-4">Análisis de Héroe</h3>
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574]">
+                        <p class="text-sm text-gray-600 mb-4">Visualización del equilibrio de estadísticas de tu personaje.</p>
+                        <div class="chart-container">
+                            <canvas id="statsRadarChart"></canvas>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <h4 class="font-bold">Tiros de Salvación</h4>
+                            <div id="savingThrowsList" class="grid grid-cols-3 gap-2 mt-2 text-sm"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Combat -->
+        <div id="view-combat" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <!-- AC / Init / Speed -->
+                <div class="stat-box p-4 text-center flex flex-col justify-center items-center bg-white">
+                    <i class="fas fa-shield-alt text-3xl text-gray-400 mb-2"></i>
+                    <input type="number" id="combatAC" value="10" class="text-3xl font-bold text-center w-20 border-b-2 border-red-800 focus:outline-none">
+                    <span class="text-xs uppercase font-bold text-gray-500 mt-1">Clase de Armadura</span>
+                </div>
+                <div class="stat-box p-4 text-center flex flex-col justify-center items-center bg-white">
+                    <i class="fas fa-bolt text-3xl text-gray-400 mb-2"></i>
+                    <input type="number" id="combatInit" value="0" class="text-3xl font-bold text-center w-20 border-b-2 border-red-800 focus:outline-none">
+                    <span class="text-xs uppercase font-bold text-gray-500 mt-1">Iniciativa</span>
+                </div>
+                <div class="stat-box p-4 text-center flex flex-col justify-center items-center bg-white">
+                    <i class="fas fa-running text-3xl text-gray-400 mb-2"></i>
+                    <input type="number" id="combatSpeed" value="30" class="text-3xl font-bold text-center w-20 border-b-2 border-red-800 focus:outline-none">
+                    <span class="text-xs uppercase font-bold text-gray-500 mt-1">Velocidad</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- HP Section -->
+                <div class="bg-white p-6 rounded-lg shadow border-2 border-red-200">
+                    <h3 class="section-header text-lg mb-4 flex justify-between">
+                        <span>Puntos de Golpe (HP)</span>
+                        <i class="fas fa-heart text-red-600"></i>
+                    </h3>
+                    <div class="flex justify-between gap-4 mb-4">
+                        <div class="text-center w-1/3">
+                            <label class="block text-xs uppercase text-gray-500">Máximo</label>
+                            <input type="number" id="hpMax" class="w-full text-center text-xl font-bold border-b border-gray-300 py-1" onchange="updateHPStatus()">
+                        </div>
+                        <div class="text-center w-1/3">
+                            <label class="block text-xs uppercase text-gray-500">Actual</label>
+                            <input type="number" id="hpCurrent" class="w-full text-center text-xl font-bold border-b border-gray-300 py-1 text-red-700" onchange="updateHPStatus()">
+                        </div>
+                        <div class="text-center w-1/3">
+                            <label class="block text-xs uppercase text-gray-500">Temporal</label>
+                            <input type="number" id="hpTemp" class="w-full text-center text-xl font-bold border-b border-gray-300 py-1 text-blue-600">
+                        </div>
+                    </div>
+                    
+                    <!-- HP Bar -->
+                    <div class="w-full bg-gray-200 rounded-full h-4 mb-4">
+                        <div id="hpBar" class="bg-red-600 h-4 rounded-full transition-all duration-500" style="width: 100%"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mt-6">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 uppercase mb-1">Dados de Golpe</label>
+                            <div class="flex items-center">
+                                <input type="text" id="hitDiceTotal" placeholder="1d10" class="w-16 text-center border p-1 rounded mr-2">
+                                <span class="text-sm text-gray-500">Total</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 uppercase mb-1">Salvación Muerte</label>
+                            <div class="flex items-center justify-between text-xs">
+                                <span>Éxito:</span>
+                                <div class="flex gap-1"><input type="checkbox"><input type="checkbox"><input type="checkbox"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs mt-1">
+                                <span>Fallo:</span>
+                                <div class="flex gap-1"><input type="checkbox"><input type="checkbox"><input type="checkbox"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Attacks & Spellcasting -->
+                <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574]">
+                    <h3 class="section-header text-lg mb-4">Ataques y Conjuros</h3>
+                    <div class="space-y-3" id="attacksList"></div>
+                    <button onclick="addAttackRow()" class="mt-4 w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 hover:border-red-500 hover:text-red-500 rounded transition">
+                        + Agregar Arma / Ataque
+                    </button>
+                    
+                    <div class="mt-6 p-3 bg-gray-50 rounded text-sm">
+                         <textarea class="w-full bg-transparent resize-none h-24 focus:outline-none" placeholder="Notas adicionales de combate, resistencias, inmunidades..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Spells -->
+        <div id="view-spells" class="tab-content hidden animate-fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex gap-4">
+                    <div class="text-center bg-purple-100 p-2 rounded border border-purple-300">
+                        <span class="block text-xs uppercase font-bold text-purple-800">Habilidad Mágica</span>
+                        <select id="spellAbility" class="bg-transparent font-bold text-lg text-center" onchange="updateSpellStats()">
+                            <option value="inteligencia">INT</option>
+                            <option value="sabiduria">SAB</option>
+                            <option value="carisma">CAR</option>
+                        </select>
+                    </div>
+                    <div class="text-center bg-white p-2 rounded border border-gray-300 min-w-[80px]">
+                        <span class="block text-xs uppercase text-gray-500">CD Salvación</span>
+                        <span id="spellDC" class="block font-bold text-xl">10</span>
+                    </div>
+                    <div class="text-center bg-white p-2 rounded border border-gray-300 min-w-[80px]">
+                        <span class="block text-xs uppercase text-gray-500">Bono Ataque</span>
+                        <span id="spellAttackBonus" class="block font-bold text-xl">+2</span>
+                    </div>
+                </div>
+                <button onclick="openSpellModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
+                    <i class="fas fa-magic"></i> Agregar Conjuro
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="spellContainer"></div>
+        </div>
+
+        <!-- View: Inventory -->
+        <div id="view-inventory" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Money -->
+                <div class="md:col-span-1">
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574]">
+                        <h3 class="section-header text-lg mb-4">Monedas</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-yellow-100 p-2 rounded border border-yellow-300 text-center">
+                                <label class="text-xs font-bold text-yellow-800 block">ORO (PO)</label>
+                                <input type="number" id="coinGP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                            <div class="bg-gray-200 p-2 rounded border border-gray-400 text-center">
+                                <label class="text-xs font-bold text-gray-800 block">PLATA (PP)</label>
+                                <input type="number" id="coinSP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                            <div class="bg-orange-100 p-2 rounded border border-orange-300 text-center">
+                                <label class="text-xs font-bold text-orange-800 block">COBRE (PC)</label>
+                                <input type="number" id="coinCP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                            <div class="bg-blue-100 p-2 rounded border border-blue-300 text-center">
+                                <label class="text-xs font-bold text-blue-800 block">PLATINO</label>
+                                <input type="number" id="coinPP" value="0" class="w-full text-center bg-transparent font-bold text-xl">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-4 rounded-lg shadow border border-[#d4a574] mt-4">
+                         <h3 class="section-header text-lg mb-4">Carga</h3>
+                         <div class="text-sm text-gray-600">
+                             <div class="flex justify-between mb-1"><span>Peso Total:</span> <span id="totalWeight" class="font-bold">0 kg</span></div>
+                             <div class="flex justify-between mb-1"><span>Capacidad de carga:</span> <span id="maxCarry" class="font-bold">0 kg</span></div>
+                             <div class="w-full bg-gray-200 h-2 rounded-full mt-2">
+                                 <div id="weightBar" class="bg-green-600 h-2 rounded-full" style="width: 0%"></div>
+                             </div>
+                         </div>
+                    </div>
+                </div>
+
+                <!-- Equipment List -->
+                <div class="md:col-span-2">
+                    <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574] min-h-[500px]">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="section-header text-lg">Equipo</h3>
+                            <button onclick="openItemModal()" class="text-sm bg-blue-100 text-blue-800 px-3 py-1 rounded hover:bg-blue-200">
+                                + Agregar Objeto
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-gray-50 text-gray-600 uppercase">
+                                    <tr>
+                                        <th class="p-2">Cant.</th>
+                                        <th class="p-2">Nombre</th>
+                                        <th class="p-2">Peso</th>
+                                        <th class="p-2">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventoryList"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Bio -->
+        <div id="view-bio" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574]">
+                    <h3 class="section-header text-lg mb-4">Rasgos de Personalidad</h3>
+                    <textarea id="bioTraits" class="w-full h-32 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none mb-4" placeholder="¿Cómo se comporta tu personaje?"></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4">Ideales</h3>
+                    <textarea id="bioIdeals" class="w-full h-24 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none mb-4" placeholder="¿En qué cree?"></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4">Vínculos</h3>
+                    <textarea id="bioBonds" class="w-full h-24 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none mb-4" placeholder="¿Por quién lucha?"></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4">Defectos</h3>
+                    <textarea id="bioFlaws" class="w-full h-24 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none" placeholder="¿Cuál es su debilidad?"></textarea>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow border border-[#d4a574]">
+                    <h3 class="section-header text-lg mb-4">Historia del Personaje</h3>
+                    <textarea id="bioBackstory" class="w-full h-[500px] p-4 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-y leading-relaxed font-serif text-gray-700" placeholder="Escribe aquí la leyenda de tu héroe..."></textarea>
+                    
+                    <h3 class="section-header text-lg mb-4 mt-6">Notas Adicionales / Aliados</h3>
+                    <textarea id="bioNotes" class="w-full h-40 p-2 border border-gray-300 rounded focus:border-red-500 focus:outline-none resize-none"></textarea>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL: Add Spell -->
+    <div id="modalSpell" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white w-full max-w-2xl rounded-lg shadow-xl overflow-hidden h-[80vh] flex flex-col">
+            <div class="bg-purple-700 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold text-lg">Grimorio de Conocimiento (Agregar Hechizo)</h3>
+                <button onclick="closeModal('modalSpell')" class="text-white hover:text-gray-200"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 bg-gray-100 border-b">
+                <input type="text" id="spellSearch" onkeyup="filterSpells()" placeholder="Buscar hechizo por nombre..." class="w-full p-2 border rounded shadow-inner">
+                <div class="flex gap-2 mt-2">
+                    <select id="spellFilterLevel" onchange="filterSpells()" class="p-2 border rounded text-sm w-1/3">
+                        <option value="all">Todos los niveles</option>
+                        <option value="0">Trucos (Nivel 0)</option>
+                        <option value="1">Nivel 1</option>
+                        <option value="2">Nivel 2</option>
+                        <option value="3">Nivel 3</option>
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-y-auto p-4 flex-1 space-y-2" id="spellSearchList"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: Add Item -->
+    <div id="modalItem" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-lg shadow-xl overflow-hidden">
+            <div class="bg-blue-700 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold text-lg">Agregar Equipo</h3>
+                <button onclick="closeModal('modalItem')" class="text-white hover:text-gray-200"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700">Nombre del Objeto</label>
+                    <input type="text" id="newItemName" class="w-full border p-2 rounded">
+                </div>
+                <div class="flex gap-4">
+                    <div class="w-1/2">
+                        <label class="block text-sm font-bold text-gray-700">Cantidad</label>
+                        <input type="number" id="newItemQty" value="1" class="w-full border p-2 rounded">
+                    </div>
+                    <div class="w-1/2">
+                        <label class="block text-sm font-bold text-gray-700">Peso (kg)</label>
+                        <input type="number" id="newItemWeight" value="0" step="0.1" class="w-full border p-2 rounded">
+                    </div>
+                </div>
+                <button onclick="confirmAddItem()" class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-bold">Agregar a la Mochila</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Libraries and Modules -->
+    <script src="src/js/data.js"></script>
+    <script src="src/js/state.js"></script>
+    <script src="src/js/utils.js"></script>
+    <script src="src/js/ui.js"></script>
+    <script src="src/js/combat.js"></script>
+    <script src="src/js/spells.js"></script>
+    <script src="src/js/inventory.js"></script>
+    <script src="src/js/chart.js"></script>
+    <script src="src/js/export.js"></script>
+
+</body>
+</html>
